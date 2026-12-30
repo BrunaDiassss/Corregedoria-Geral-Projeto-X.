@@ -18,13 +18,23 @@ function shell(){
  document.title=C.titulo||'Corregedoria-Geral • Projeto X'
  $('link[rel=icon]').href=img(C.imagem)
  $('header').innerHTML=link('<img width="42" src="'+img(C.imagem)+'"><strong>'+esc(C.titulo||'Corregedoria-Geral')+'<small>'+esc(C.cidade||'Projeto X')+'</small></strong>','','brand')+'<nav>'+link('Início','')+link('Legislação','busca')+[0,1,3,5].map(i=>link(groups[i],'grupo/'+i)).join('')+rows.filter(x=>x.menu).map(x=>link(title(x),'item/'+x.id)).join('')+link('Corregedoria','sobre')+'</nav>'+link(icon(8),'busca','search')+btn(icon(9),'tema')+link(D.admin?'Painel CRR':'Área CRR',D.admin?'admin':'login','primary')
+ $('.search').setAttribute('aria-label','Pesquisar');$('header button').setAttribute('aria-label','Alternar tema');$('header img').alt='';
  $('footer').innerHTML=esc(C.rodape||'Corregedoria-Geral • Projeto X   /   Ambiente de roleplay')+' · Sincronização '+date(D.sync)
 }
-const search='<form id="search">'+icon(8)+'<input aria-label="Pesquisa" placeholder="Pesquise por artigo, infração ou palavra-chave…"><button class="primary">Buscar</button></form>'
+const search='<form id="search">'+icon(8)+'<input aria-label="Pesquisa" placeholder="Buscar artigo ou infração…"><button class="primary">Buscar</button></form>'
+function cover(c,preview=false){
+ const src=img(c.imagem)
+ return '<section class="hero cover"><div class="art" aria-hidden="true"><img class="wash" alt="" src="'+src+'"><img class="mark" alt="" src="'+src+'" fetchpriority="high"></div><div class="lead"><small>'+esc(c.cidade||'Projeto X')+' <span>/</span> Corregedoria-Geral</small><h1>'+esc(c.banner||'Corregedoria')+'<br><em>'+esc(c.sub||'Projeto X')+'</em></h1><p>'+esc(c.intro||'Consulte os códigos e procedimentos da Polícia ou tire suas dúvidas com a Corregedoria.')+'</p>'+(preview?'':search+'<div class="shortcuts">'+link(icon(7)+' Falar com o assistente','grupo/7','talk')+link('Meus favoritos','lista/Favoritos')+link('Recentes','lista/Recentes')+'</div>')+'</div></section>'
+}
 function home(){
- let last=Math.max(0,...rows.map(x=>x.data))
- main.innerHTML='<section class="hero"><div><small>● &nbsp; '+esc(C.cidade||'Projeto X')+' &nbsp; / &nbsp; Corregedoria-Geral</small><h1>'+esc(C.banner||'Corregedoria')+'<br><em>'+esc(C.sub||'Projeto X')+'</em></h1><p>'+esc(C.intro||'Encontre as normas da Polícia, consulte os códigos da cidade ou tire suas dúvidas com a Corregedoria.')+'</p>'+search+link(icon(7)+' Falar com o assistente','grupo/7','talk')+'</div><img src="'+img(C.imagem)+'"></section><div class="line"><h2>Acesso rápido</h2>'+link('Todo o acervo ↗','busca')+'</div><div class="grid">'+groups.map((g,i)=>link(icon(i)+'<b>'+g+'</b><i>↗</i>','grupo/'+i,'card')).join('')+rows.filter(x=>x.home).map(x=>link(icon(+x.icone||0)+title(x),'item/'+x.id,'card')).join('')+'</div><section class="line panel">'+['Artigo','Categoria','Documento'].map(t=>'<span>'+rows.filter(x=>x.tipo===t).length+' '+t.toLowerCase()+'(s)</span>').join('')+'<span>Última revisão · '+date(last)+'</span></section>'
- $('#search').onsubmit=e=>{e.preventDefault();location.hash='busca/'+encodeURIComponent($('#search input').value)}
+ const labels=['Crimes, penas e multas','Conduta e sanções','Normas da corporação','Regras e diretrizes','Manuais de atuação','Simule penas e multas','Consulte publicações','Pergunte sobre as normas']
+ const recent=rows.filter(x=>x.estado==='Publicado'&&['Artigo','Documento'].includes(x.tipo)).sort((a,b)=>b.data-a.data).slice(0,4)
+ main.innerHTML=cover(C)+'<div class="line"><h2>Acesso rápido</h2>'+link('Todo o acervo ↗','busca')+'</div><div class="grid hub">'+groups.map((g,i)=>link(icon(i)+'<span><b>'+g+'</b><small>'+labels[i]+'</small></span><i>↗</i>','grupo/'+i,'card')).join('')+rows.filter(x=>x.home).map(x=>link(icon(+x.icone||0)+title(x),'item/'+x.id,'card')).join('')+'</div>'+(recent.length?'<h2>Atualizações do acervo</h2>'+recent.map(x=>link('<strong>'+title(x)+'</strong><time>'+date(x.data)+'</time>','item/'+x.id,'recent')).join(''):'')+'<section class="line panel">'+['Artigo','Categoria','Documento'].map(t=>'<span>'+rows.filter(x=>x.tipo===t&&x.estado==='Publicado').length+' '+t.toLowerCase()+'(s)</span>').join('')+'<span>Última revisão · '+date(Math.max(0,...rows.map(x=>x.data)))+'</span></section>'
+ const box=$('#search input'),options=document.createElement('div')
+ options.id='matches';options.setAttribute('aria-live','polite');$('#search').after(options)
+ box.oninput=()=>{const term=box.value.trim();options.innerHTML=term.length?rows.filter(x=>x.id!=='config'&&match(x,term)).slice(0,4).map(x=>link(title(x)+' · '+esc(x.estado),'item/'+x.id)).join(''):''}
+ box.onkeydown=e=>{if(e.key==='Escape')options.replaceChildren()}
+ $('#search').onsubmit=e=>{e.preventDefault();location.hash='busca/'+encodeURIComponent(box.value.trim())}
 }
 function belongs(x,id){while(x?.pai){if(x.pai===id)return true;x=find(x.pai)}return false}
 const summary=x=>'<small>'+esc(x.estado)+' · '+esc(x.grupo)+'</small><h3>'+title(x)+'</h3><p>'+esc(x.texto?.slice(0,150))+'</p>'
@@ -177,7 +187,7 @@ function editor(key){
  delete y.remove
  return y
  }
- function preview(){let y=data();$('#preview').innerHTML=cfg?'<small>'+esc(y.cidade||'Projeto X')+'</small><h2>'+esc(y.banner||'Corregedoria')+'<br>'+esc(y.sub||'Projeto X')+'</h2><p>'+esc(y.intro)+'</p>'+detail(y):'<h2>'+title(y)+'</h2>'+detail(y);if(y.numero)$('#suggest').textContent=A.rows.some(a=>a.id!==y.id&&a.numero===y.numero&&a.grupo===y.grupo)?'Número já cadastrado nesta legislação.':''}
+ function preview(){let y=data();$('#preview').innerHTML=cfg?cover(y,true)+detail({...y,imagem:null}):'<h2>'+title(y)+'</h2>'+detail(y);if(y.numero)$('#suggest').textContent=A.rows.some(a=>a.id!==y.id&&a.numero===y.numero&&a.grupo===y.grupo)?'Número já cadastrado nesta legislação.':''}
  preview()
  form.oninput=async e=>{if(e.target.files?.length){if(e.target.files[0].size>2000000)return say('Limite de 2 MB');x.imagem=await fileData(e.target.files[0])}preview();try{sessionStorage.setItem(draft,JSON.stringify(data()))}catch{say('Sem espaço para rascunho local')}}
  form.onclick=async e=>{
@@ -240,6 +250,7 @@ async function route(){
  if(p==='calc'||p==='grupo'&&k==='5')return calculator(k==='5'?'':k)
  if(p==='grupo'&&k==='7')return chat()
  if(p==='grupo')return browse(groups[Number(k)])
+ if(p==='lista'&&['Favoritos','Recentes'].includes(k)){browse();field('status').value=k;field('status').dispatchEvent(new Event('input',{bubbles:true}));return}
  if(p==='busca')return browse('',k)
  home()
 }
@@ -253,6 +264,9 @@ window.onhashchange=route
 setInterval(()=>{if(/^#(admin|edit|log|import)/.test(location.hash))api('admin').catch(()=>{main.innerHTML='';location.hash='negado'})},60000)
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js')
 route()
+
+
+
 
 
 
