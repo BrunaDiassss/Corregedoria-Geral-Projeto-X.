@@ -12,12 +12,95 @@ const icons=['M4 4h7l1 2 1-2h7v15h-7l-1 2-1-2H4z M12 6v15','M12 3l9 4v6q-1 6-9 9
 const icon=i=>'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i%10]+'"/></svg>'
 const groups=['Código Penal','Código Disciplinar','Legislação Militar','Regulamentos','Procedimentos','Calculadora Penal','Documentos Oficiais','Assistente CRR']
 const link=(t,h,c='')=>'<a class="'+c+'" href="#'+esc(h)+'">'+t+'</a>',btn=(t,a,c='')=>'<button type="button" class="'+c+'" data-a="'+esc(a)+'">'+t+'</button>',input=(n,t,v='',type='text')=>'<label>'+t+'<input name="'+n+'" type="'+type+'" value="'+esc(v)+'"></label>',sel=(n,t,list,v)=>'<label>'+t+'<select name="'+n+'">'+list.map(i=>{let [k,l]=Array.isArray(i)?i:[i,i];return '<option value="'+esc(k)+'" '+(k===v?'selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select></label>',check=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':'')+'>'+t+'</label>',field=n=>$('[name="'+n+'"]'),find=id=>rows.find(x=>x.id===id),articles=()=>rows.filter(x=>x.tipo==='Artigo'),cats=r=>r.filter(x=>x.tipo==='Categoria').map(x=>[x.id,x.titulo]),title=x=>esc((x.numero?'Art. '+x.numero+' · ':'')+x.titulo),copy=async t=>{await navigator.clipboard.writeText(t);say('Copiado')},img=s=>/^data:image\/(png|jpeg|webp|gif);base64,/.test(s)?esc(s):'/crr.webp'
+function menuDefaults(){
+ return [['','Início'],['busca','Legislação'],...([0,1,3,5].map(i=>['grupo/'+i,groups[i]])),['sobre','Corregedoria']].map(([dest,label])=>({dest,label}))
+}
+function menuTargets(){
+ return [['','Início'],['busca','Legislação'],...groups.map((name,i)=>['grupo/'+i,name]),['sobre','Corregedoria'],['lista/Favoritos','Favoritos'],['lista/Recentes','Recentes'],...rows.filter(x=>x.id!=='config').map(x=>['item/'+x.id,(x.numero?'Art. '+x.numero+' · ':'')+x.titulo])]
+}
+function menuEntries(c){
+ const list=Array.isArray(c.navLinks)?c.navLinks.filter(x=>x&&typeof x.dest==='string'&&typeof x.label==='string').map(x=>({...x})):menuDefaults()
+ const auto=rows.filter(x=>x.menu&&x.id!=='config'&&!list.some(m=>m.source===x.id||m.dest==='item/'+x.id)&&!c.navRemoved?.includes(x.id)).map(x=>({dest:'item/'+x.id,source:x.id,label:''}))
+ list.splice(Array.isArray(c.navLinks)?list.length:list.length-1,0,...auto)
+ return list
+}
+function menuHTML(list){
+ const map=new Map(menuTargets())
+ return list.filter(x=>!x.hidden&&map.has(x.dest)).map(x=>link(esc(x.label.trim()||map.get(x.dest)),x.dest)).join('')
+}
+function menuEditor(){
+ const cfg=A.rows.find(x=>x.id==='config')||{id:'config',tipo:'Configuração',estado:'Publicado',titulo:'Corregedoria-Geral'}
+ const targets=menuTargets(),map=new Map(targets)
+ let list=menuEntries(cfg),removed=new Set(cfg.navRemoved||[])
+ main.innerHTML=link('← Área CRR','admin')+'<div class="line"><h2>Menu superior</h2>'+btn('+ Adicionar link','new','primary')+'</div><p>Edite os nomes e escolha o destino de cada link. Remover um link preserva a página e seus artigos. A logo e o acesso da CRR permanecem disponíveis.</p><section class="menuDemo"><small>Prévia do menu</small><nav></nav></section><div id="navRows"></div><div class="line menuSave">'+btn('Restaurar padrão','reset')+'<div>'+link('Cancelar','admin')+' '+btn('Salvar menu','publish','primary')+'</div></div>'
+ const container=$('#navRows')
+ function preview(){$('.menuDemo nav').innerHTML=menuHTML(list)||'<span>Sem links visíveis</span>'}
+ function draw(){
+ container.innerHTML=list.map((x,i)=>'<div class="navRow" data-index="'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+input('label'+i,'Nome do link',x.label||map.get(x.dest)||'')+sel('dest'+i,'Destino',map.has(x.dest)?targets:[[x.dest,'Indisponível no acervo público'],...targets],x.dest)+'<div>'+btn('↑','up')+btn('↓','down')+btn(x.hidden?'Exibir':'Ocultar','hide')+btn('Remover','remove','danger')+'</div></div>').join('')||'<p>Adicione um link ou restaure o menu padrão.</p>'
+ for(const [i,row] of [...container.children].entries()){
+ if(!list[i])continue
+ row.querySelector('input').maxLength=55
+ for(const [a,t,disable] of [['up','Mover para cima',i===0],['down','Mover para baixo',i===list.length-1]]){
+ const button=row.querySelector('[data-a='+a+']');button.disabled=disable;button.setAttribute('aria-label',t)
+ }
+ }
+ preview()
+ }
+ container.oninput=e=>{
+ const i=+e.target.closest('.navRow').dataset.index,x=list[i]
+ if(e.target.tagName==='SELECT'){
+ const auto=!x.label||x.label===map.get(x.dest)
+ x.dest=e.target.value
+ if(auto){x.label=map.get(x.dest);field('label'+i).value=x.label}
+ }else x.label=e.target.value
+ preview()
+ }
+ main.onclick=async e=>{
+ if(e.target.closest('.menuDemo')){e.preventDefault();return}
+ const a=e.target.dataset.a,row=e.target.closest('.navRow')
+ if(!a)return
+ let focus
+ if(a==='publish'){
+ for(const [i,x] of list.entries()){
+ if(!field('label'+i).value.trim()&&map.has(x.dest)){field('label'+i).focus();return say('Preencha o nome do link.')}
+ x.label=x.label.trim()
+ }
+ e.target.disabled=true
+ try{
+ await save([{...cfg,navLinks:list,navRemoved:[...removed]}])
+ location.hash='admin';say('Menu salvo.')
+ }finally{e.target.disabled=false}
+ return
+ }
+ if(a==='reset'){
+ if(!confirm('Restaurar os links originais e os conteúdos marcados para o menu?'))return
+ list=menuEntries({});removed.clear()
+ }else if(a==='new'){
+ focus=list.length;list.push({label:'Novo link',dest:'busca'})
+ }else if(row){
+ const i=+row.dataset.index,x=list[i]
+ if(a==='remove'){
+ if(!confirm('Remover “'+field('label'+i).value+'” apenas do menu?'))return
+ if(x.source)removed.add(x.source)
+ if(x.dest.startsWith('item/'))removed.add(x.dest.slice(5))
+ list.splice(i,1)
+ }else if(a==='hide')x.hidden=!x.hidden
+ else if(a==='up'||a==='down'){
+ const j=i+(a==='up'?-1:1)
+ if(list[j])[list[i],list[j]]=[list[j],list[i]]
+ }
+ }else return
+ draw()
+ if(focus!==undefined){field('label'+focus).focus();field('label'+focus).select()}
+ }
+ draw()
+}
 function shell(){
  document.body.classList.toggle('light',ls.theme==='light')
  document.body.style.setProperty('--green',C.cor&&C.cor.toLowerCase()!=='#00c896'?C.cor:'#e3e3e5')
  document.title=C.titulo||'Corregedoria-Geral • Projeto X'
  $('link[rel=icon]').href=img(C.imagem)
- $('header').innerHTML=link('<img width="42" src="'+img(C.imagem)+'"><strong>'+esc(C.titulo||'Corregedoria-Geral')+'<small>'+esc(C.cidade||'Projeto X')+'</small></strong>','','brand')+'<nav>'+link('Início','')+link('Legislação','busca')+[0,1,3,5].map(i=>link(groups[i],'grupo/'+i)).join('')+rows.filter(x=>x.menu).map(x=>link(title(x),'item/'+x.id)).join('')+link('Corregedoria','sobre')+'</nav>'+link(icon(8),'busca','search')+btn(icon(9),'tema')+link(D.admin?'Painel CRR':'Área CRR',D.admin?'admin':'login','primary')
+ $('header').innerHTML=link('<img width="42" src="'+img(C.imagem)+'"><strong>'+esc(C.titulo||'Corregedoria-Geral')+'<small>'+esc(C.cidade||'Projeto X')+'</small></strong>','','brand')+'<nav aria-label="Menu superior">'+menuHTML(menuEntries(C))+'</nav>'+link(icon(8),'busca','search')+btn(icon(9),'tema')+link(D.admin?'Painel CRR':'Área CRR',D.admin?'admin':'login','primary')
  $('.search').setAttribute('aria-label','Pesquisar');$('header button').setAttribute('aria-label','Alternar tema');$('header img').alt='';
  $('footer').innerHTML=esc(C.rodape||'Corregedoria-Geral • Projeto X   /   Ambiente de roleplay')+' · Sincronização '+date(D.sync)
 }
@@ -132,7 +215,7 @@ const save=items=>api('admin/save',{items}),fileData=f=>new Promise((resolve,rej
 async function done(){location.hash='admin';if(location.hash==='#admin')await route()}
 function admin(){
  const {u,rows:r,stats}=A
- main.innerHTML='<div class="line"><h2>Área CRR</h2><span>'+(u.avatar?'<img width="36" src="https://cdn.discordapp.com/avatars/'+u.id+'/'+u.avatar+'.png"> ':'')+esc(u.nome)+'</span>'+btn('Sair','logout')+'</div><div class="grid counts">'+['Publicado','Rascunho','Revogado','Lixeira'].map(k=>btn(k+' · '+r.filter(x=>x.estado===k&&x.id!=='config').length,'count:'+k)).join('')+'</div><div class="dashboard"><aside>'+['Artigo','Categoria','Documento','Página'].map(t=>link('+ '+t,'edit/'+t,'card')).join('')+link('Importar','import','card')+link('Personalização','edit/config','card')+link('Auditoria','log','card')+'<a class="card" download="portal.db" href="/admin/backup">Backup completo</a>'+link('Visualizar portal','','card')+'</aside><section><div class="tools">'+input('q','Filtrar')+sel('tipo','Tipo',['','Artigo','Categoria','Página','Documento'])+sel('estado','Situação',['Ativos','Rascunho','Publicado','Revogado','Arquivado','Lixeira'])+'</div><div id="list"></div><h3>Estatísticas</h3>'+stats.map(s=>'<p>'+esc(s.kind)+' · '+esc(find(s.key)?.titulo||s.key)+' <b>'+s.n+'</b></p>').join('')+'</section></div>'
+ main.innerHTML='<div class="line"><h2>Área CRR</h2><span>'+(u.avatar?'<img width="36" src="https://cdn.discordapp.com/avatars/'+u.id+'/'+u.avatar+'.png"> ':'')+esc(u.nome)+'</span>'+btn('Sair','logout')+'</div><div class="grid counts">'+['Publicado','Rascunho','Revogado','Lixeira'].map(k=>btn(k+' · '+r.filter(x=>x.estado===k&&x.id!=='config').length,'count:'+k)).join('')+'</div><div class="dashboard"><aside>'+['Artigo','Categoria','Documento','Página'].map(t=>link('+ '+t,'edit/'+t,'card')).join('')+link('Importar','import','card')+link('Menu superior','menu','card')+link('Personalização','edit/config','card')+link('Auditoria','log','card')+'<a class="card" download="portal.db" href="/admin/backup">Backup completo</a>'+link('Visualizar portal','','card')+'</aside><section><div class="tools">'+input('q','Filtrar')+sel('tipo','Tipo',['','Artigo','Categoria','Página','Documento'])+sel('estado','Situação',['Ativos','Rascunho','Publicado','Revogado','Arquivado','Lixeira'])+'</div><div id="list"></div><h3>Estatísticas</h3>'+stats.map(s=>'<p>'+esc(s.kind)+' · '+esc(find(s.key)?.titulo||s.key)+' <b>'+s.n+'</b></p>').join('')+'</section></div>'
  function draw(){
  let set=r.filter(x=>x.id!=='config'&&match(x,field('q').value)&&(!field('tipo').value||field('tipo').value===x.tipo)&&(field('estado').value==='Ativos'?x.estado!=='Lixeira':field('estado').value===x.estado)).sort(sort)
  $('#list').innerHTML='<h3>'+set.length+' registros</h3>'+set.map(x=>'<article draggable="true" data-id="'+x.id+'">'+link(title(x),'edit/'+x.id)+'<small>'+esc(x.tipo)+' · '+esc(x.estado)+' · v'+x.version+'</small>'+btn('Duplicar','dup:'+x.id)+btn(x.estado==='Lixeira'?'Restaurar':'Excluir','trash:'+x.id)+'</article>').join('')
@@ -236,8 +319,9 @@ async function route(){
  let d=await api('public')
  if(n!==seq)return
  D=d;rows=D.rows.sort(sort);C=find('config')||{};shell();scrollTo(0,0)
- if(['admin','edit','import','log'].includes(p)){
+ if(['admin','edit','import','log','menu'].includes(p)){
  let a=await api('admin');if(n!==seq)return;A=a
+ if(p==='menu')return menuEditor()
  if(p==='admin')return admin()
  if(p==='edit')return editor(k)
  if(p==='import')return importer()
@@ -261,7 +345,7 @@ document.onclick=async e=>{
  if(a==='add'){if(!cart.some(([v])=>v===id))cart.push([id,1]);location.hash='calc'}
 }
 window.onhashchange=route
-setInterval(()=>{if(/^#(admin|edit|log|import)/.test(location.hash))api('admin').catch(()=>{main.innerHTML='';location.hash='negado'})},60000)
+setInterval(()=>{if(/^#(admin|edit|log|import|menu)/.test(location.hash))api('admin').catch(()=>{main.innerHTML='';location.hash='negado'})},60000)
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js')
 route()
 

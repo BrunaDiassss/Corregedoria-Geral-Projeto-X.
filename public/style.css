@@ -62,3 +62,11 @@ body.light .hub svg{color:#165fae}
 @container (max-width:510px){.cover p{max-width:100%}.cover .art .mark{top:16px}.shortcuts .talk{width:100%}.cover h1{margin:24px 0 34px}.cover .lead small{line-height:1.35}.hub .card{display:flex;align-items:flex-start;flex-direction:column}.cover #search svg{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @container(max-width:510px){.cover .art .mark{top:0;mask-image:linear-gradient(to right,transparent,#000 23%),linear-gradient(to top,transparent,#000 17%);mask-composite:intersect}.cover h1{font-size:clamp(25px,7.6cqw,36px)}}
+
+header nav{justify-content:safe center;min-width:0;padding:8px 0}
+.menuDemo,.navRow,.menuSave{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:10px 0}
+.menuDemo nav{display:flex;flex-wrap:wrap;justify-content:start;gap:20px;margin-top:12px;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.navRow{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,1.25fr) auto;gap:16px;align-items:center}
+.navRow b{color:var(--muted)}.navRow button{padding:10px 13px}.navRow button:disabled{opacity:.3;cursor:default}.danger{color:#f78b8b}.menuSave{position:sticky;bottom:8px;z-index:1;box-shadow:0 -8px 25px #0002}
+@media(max-width:900px){.navRow{grid-template-columns:1fr 1fr;gap:8px}.navRow b,.navRow>div{grid-column:1/-1}.navRow button{padding:8px 10px}.menuSave{padding:8px;gap:4px}.menuSave button{padding:9px;font-size:13px}}
+@media(max-width:530px){.navRow{grid-template-columns:1fr}.menuSave{position:static}}
