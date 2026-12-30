@@ -5,7 +5,7 @@ const say=s=>{$('[role=status]').textContent=s;clearTimeout(timer);timer=setTime
 async function api(path,data){
  let r=await fetch('/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  if(r.status===403&&path.startsWith('admin')){A=null;main.innerHTML='';location.hash='negado'}
- let j=await r.json();if(!r.ok)throw Error(j.error||'Serviço indisponível');return j
+ let j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(j.error||'Serviço indisponível'),{retry:j.retry,status:r.status});return j
 }
 window.onunhandledrejection=e=>say(e.reason.message)
 const icons=['M4 4h7l1 2 1-2h7v15h-7l-1 2-1-2H4z M12 6v15','M12 3l9 4v6q-1 6-9 9-8-3-9-9V7z M8 12l3 3 5-6','M3 9l9-6 9 6H3 M5 12v6m7-6v6m7-6v6M3 21h18','M5 3h14v18H5z M9 8h6m-6 4h6m-6 4h4','M5 5h14v16H5z M9 3h6v4H9z M8 14l3 3 5-6','M5 3h14v18H5z M8 7h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1','M5 3h10l5 5v13H5z M14 3v6h6M9 13h7m-7 4h5','M12 2q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10Z','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0l5 10','M12 3a9 9 0 1 0 9 10Q11 15 12 3Z']
@@ -211,8 +211,11 @@ function chat(){
  finally{busy=false;pending.remove();form.querySelector('button').disabled=false;if(form.isConnected){field('q').focus();form.scrollIntoView({block:'nearest'})}}
  }
 }
-const save=items=>api('admin/save',{items}),fileData=f=>new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})
-async function done(){location.hash='admin';if(location.hash==='#admin')await route()}
+const save=async items=>{try{return await api('admin/save',{items})}catch(err){
+ if(err.status===503||err.status===429)err.message+=' Alterações ainda não salvas. Clique em salvar após a espera.'
+ throw err
+ }},fileData=f=>new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})
+async function done(){if(location.hash==='#admin')await route();else location.hash='admin'}
 function admin(){
  const {u,rows:r,stats}=A
  main.innerHTML='<div class="line"><h2>Área CRR</h2><span>'+(u.avatar?'<img width="36" src="https://cdn.discordapp.com/avatars/'+u.id+'/'+u.avatar+'.png"> ':'')+esc(u.nome)+'</span>'+btn('Sair','logout')+'</div><div class="grid counts">'+['Publicado','Rascunho','Revogado','Lixeira'].map(k=>btn(k+' · '+r.filter(x=>x.estado===k&&x.id!=='config').length,'count:'+k)).join('')+'</div><div class="dashboard"><aside>'+['Artigo','Categoria','Documento','Página'].map(t=>link('+ '+t,'edit/'+t,'card')).join('')+link('Importar','import','card')+link('Menu superior','menu','card')+link('Personalização','edit/config','card')+link('Auditoria','log','card')+'<a class="card" download="portal.db" href="/admin/backup">Backup completo</a>'+link('Visualizar portal','','card')+'</aside><section><div class="tools">'+input('q','Filtrar')+sel('tipo','Tipo',['','Artigo','Categoria','Página','Documento'])+sel('estado','Situação',['Ativos','Rascunho','Publicado','Revogado','Arquivado','Lixeira'])+'</div><div id="list"></div><h3>Estatísticas</h3>'+stats.map(s=>'<p>'+esc(s.kind)+' · '+esc(find(s.key)?.titulo||s.key)+' <b>'+s.n+'</b></p>').join('')+'</section></div>'
@@ -313,15 +316,34 @@ async function log(offset){
 }
 const sort=(a,b)=>(a.ordem??1e6)-(b.ordem??1e6)
 let seq=0
+function recover(err,n){
+ if(n!==seq||location.hash==='#negado')return
+ const wait=Math.max(1,Number(err.retry)||5)
+ const until=Date.now()+wait*1000
+ main.innerHTML='<article><h2>Reconectando ao portal</h2><p>'+esc(err.message)+'</p><p role="timer"></p>'+btn('Tentar novamente','retry')+' '+link('Voltar ao início','')+'</article>'
+ const text=main.querySelector('[role=timer]'),button=main.querySelector('button')
+ const current=location.hash
+ button.disabled=true
+ const tick=()=>{
+ if(n!==seq||current!==location.hash||!text.isConnected)return
+ const left=Math.ceil((until-Date.now())/1000)
+ if(left>0){text.textContent='Nova tentativa em '+left+' s.';setTimeout(tick,500);return}
+ button.disabled=false
+ if(err.retry||[429,502,503,504].includes(err.status)||err instanceof TypeError){route();return}
+ text.textContent='Tente novamente quando o serviço estiver disponível.'
+ }
+ button.onclick=()=>route()
+ tick()
+}
 async function route(){
  const n=++seq,[p,arg='']=location.hash.slice(1).split('/'),k=decodeURIComponent(arg)
  main.onclick=main.oninput=null;main.innerHTML='Carregando…'
- let d=await api('public')
+ let d;try{d=await api('public')}catch(err){return recover(err,n)}
  if(n!==seq)return
  D=d;rows=D.rows.sort(sort);C=find('config')||{};shell();scrollTo(0,0)
  if(['admin','edit','import','log','menu'].includes(p)){
  let a
- try{a=await api('admin')}catch(err){if(n===seq&&location.hash!=='#negado'){main.innerHTML='<article><h2>Conexão interrompida</h2><p>'+esc(err.message)+'</p>'+btn('Tentar novamente','retry')+'</article>';main.querySelector('button').onclick=route}return}
+ try{a=await api('admin')}catch(err){return recover(err,n)}
  if(n!==seq)return;A=a
  if(p==='menu')return menuEditor()
  if(p==='admin')return admin()
@@ -347,7 +369,7 @@ document.onclick=async e=>{
  if(a==='add'){if(!cart.some(([v])=>v===id))cart.push([id,1]);location.hash='calc'}
 }
 window.onhashchange=route
-setInterval(()=>{if(/^#(admin|edit|log|import|menu)/.test(location.hash))api('admin/check').catch(()=>{if(A)say('Verificação temporariamente indisponível. Seu rascunho foi mantido.')})},60000)
+setInterval(()=>{if(!document.hidden&&A&&/^#(admin|edit|log|import|menu)/.test(location.hash))api('admin/check').catch(()=>{if(A)say('Verificação temporariamente indisponível. Seu rascunho foi mantido.')})},60000)
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js')
 route()
 

@@ -18,8 +18,8 @@ test('Busca e cálculo',()=>{
 })
 test('OAuth simulado, gravação, bloqueio e revogação',async t=>{
  const real=fetch,origin=process.env.BASE_URL
- let allowed=true,fail=false,renewed=0
- global.fetch=async (url,opts)=>fail?new Response('',{status:503}):Response.json(url.endsWith('token')?{access_token:'mock',refresh_token:'r',expires_in:opts.body.get('grant_type')==='refresh_token'?(++renewed,604800):10}:{roles:allowed?['test']:[],user:{id:'1',username:'Teste'}})
+ let allowed=true,fail=false,renewed=0,calls=0;const realNow=Date.now;let elapsed=0;Date.now=()=>realNow()+elapsed;t.after(()=>{Date.now=realNow})
+ global.fetch=async (url,opts)=>++calls&&fail===429?Response.json({retry_after:12},{status:429}):fail?new Response('',{status:503}):Response.json(url.endsWith('token')?{access_token:'mock',refresh_token:'r',expires_in:opts.body.get('grant_type')==='refresh_token'?(++renewed,604800):10}:{roles:allowed?['test']:[],user:{id:'1',username:'Teste'}})
  t.after(()=>{global.fetch=real})
  let cookie='',instance=server
  const call=async(p,b)=>{
@@ -37,9 +37,19 @@ test('OAuth simulado, gravação, bloqueio e revogação',async t=>{
  instance=(await import('./server.js?restart')).server
  assert.equal((await call('admin')).status,200)
  assert.equal(renewed,1)
+ const saved=calls
+ await Promise.all([call('admin'),call('admin'),call('admin/log')])
+ assert.equal(calls,saved)
+ fail=429
+ const limited=await call('admin/check')
+ assert.equal(limited.status,503)
+ assert.equal(limited.headers.get('retry-after'),'12')
+ assert.equal((await call('admin')).status,503)
+ assert.equal(calls,saved+1)
+ elapsed+=13000
  fail=true
  assert.equal((await call('admin/check')).status,503)
- fail=false
+ fail=false;elapsed+=6000
  assert.equal((await call('admin/check')).status,200)
  assert.match((await call('ask',{q:'oi'})).json().answer,/Olá/)
  let body={items:[{tipo:'Categoria',titulo:'Teste',estado:'Rascunho'}]}

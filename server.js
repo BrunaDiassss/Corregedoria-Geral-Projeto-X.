@@ -39,8 +39,32 @@ const limits=new Map()
 setInterval(()=>{limits.clear();auth.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now())},60000).unref()
 const discord='https://discord.com/api/v10',redirect_uri=base+'/callback',client_id=E.DISCORD_CLIENT_ID,client_secret=E.DISCORD_CLIENT_SECRET
 const ready=!!(client_id&&client_secret&&E.DISCORD_GUILD_ID&&E.DISCORD_ROLE_ID)
-async function member(token){
+// Only ordinary navigation may reuse a recent successful Discord check.
+const membership=new Map()
+setInterval(()=>{for(const [key,v] of membership)if(!v.pending&&Date.now()>=Math.max(v.until,v.retry))membership.delete(key)},60000).unref()
+async function member(token,readOnly=false){
+ const key=hash(token).toString('hex')
+ const entry=membership.get(key)||{until:0,retry:0}
+ if(entry.pending)return entry.pending
+ if(entry.retry>Date.now())throw Object.assign(Error('Discord em espera'),{retry:Math.ceil((entry.retry-Date.now())/1000)})
+ if(readOnly&&entry.until>Date.now())return entry.user
+ membership.set(key,entry)
+ entry.pending=queryMember(token).then(user=>{
+ entry.user=user;entry.until=user?Date.now()+45000:0;entry.retry=0
+ return user
+ }).catch(err=>{
+ entry.until=0;entry.retry=Date.now()+1000*(err.retry||5)
+ throw err
+ }).finally(()=>{delete entry.pending})
+ return entry.pending
+}
+async function queryMember(token){
  const r=await fetch(discord+'/users/@me/guilds/'+E.DISCORD_GUILD_ID+'/member',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000)})
+ if(r.status===429){
+ const json=await r.json().catch(()=>({}))
+ const retry=Math.max(1,Math.ceil(Number(r.headers.get('retry-after')||json.retry_after)||10))
+ throw Object.assign(Error('Discord em espera'),{retry})
+ }
  if([401,403,404].includes(r.status))return null
  if(!r.ok)throw Error('Discord temporariamente indisponível')
  const {roles,user}=await r.json()
@@ -109,7 +133,7 @@ const server=http.createServer(async(req,res)=>{
  try{
  const key=(req.headers['x-forwarded-for']?.split(',').at(-1)||req.socket.remoteAddress)+(p.endsWith('ask')?'ai':'')
  limits.set(key,(limits.get(key)||0)+1)
- if(limits.get(key)>(p.endsWith('ask')?6:180))return end({error:'Aguarde um minuto.'},429)
+ if(limits.get(key)>(p.endsWith('ask')?6:180))return end({error:'Aguarde um minuto.',retry:60},429)
  const sid=req.headers.cookie?.match(/(?:^|; )crr=([\w-]+)/)?.[1],session=sessions.get(sid)
  const start=(data,time)=>{const id=uid();sessions.delete(sid);sessions.set(id,{...data,until:Date.now()+time});res.setHeader('Set-Cookie','crr='+id+'; Max-Age='+Math.floor(time/1000)+'; Path=/; HttpOnly; SameSite=Lax'+(secure?'; Secure':''))}
  if(p==='/login'&&ready){
@@ -120,7 +144,14 @@ const server=http.createServer(async(req,res)=>{
  if(!ready||!session?.state||session.until<Date.now()||params.get('state')!==session.state)return go('/#negado')
  sessions.delete(sid)
  const r=await fetch(discord+'/oauth2/token',{method:'POST',body:new URLSearchParams({client_id,client_secret,redirect_uri,grant_type:'authorization_code',code:params.get('code')})})
- const {access_token,expires_in,refresh_token}=await r.json(),u=access_token&&await member(access_token)
+ const {access_token,expires_in,refresh_token}=await r.json()
+ let u
+ try{u=access_token&&await member(access_token)}catch{
+ // Pending sessions cannot access any protected route until member() succeeds.
+ if(!access_token)return go('/#negado')
+ start({token:access_token,refresh:refresh_token,expires:Date.now()+(+expires_in||3600)*1000,pending:true},refresh_token?2592000000:Math.min(604800,Number(expires_in)||14400)*1000)
+ return go('/#admin')
+ }
  audit(u||{},u?'Entrada':'Negado')
  if(!u)return go('/#negado')
  start({token:access_token,user:u,refresh:refresh_token,expires:Date.now()+(+expires_in||3600)*1000},refresh_token?2592000000:Math.min(604800,Number(expires_in)||14400)*1000);return go('/#admin')
@@ -132,9 +163,15 @@ const server=http.createServer(async(req,res)=>{
  sessions.delete(sid);res.setHeader('Set-Cookie','crr=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax'+(secure?'; Secure':''));if(session?.token)audit(session.user||{},'Saída');return end({})
  }
  if(p.startsWith('/admin')){
- try{const valid=session?.token&&await refreshSession(sid,session);if(valid)u=await member(valid.token)}
- catch{return end({error:'Discord temporariamente indisponível. Sua sessão foi preservada. Tente novamente.'},503)}
- if(!u||!sessions.get(sid)){sessions.delete(sid);return end({error:'Acesso restrito'},403)}
+ try{const valid=session?.token&&await refreshSession(sid,session);if(valid)u=await member(valid.token,req.method==='GET'&&['/admin','/admin/log'].includes(p))}
+ catch(err){
+ const retry=err.retry||5
+ res.setHeader('Retry-After',String(retry))
+ return end({error:'O Discord ainda não confirmou o cargo. Tente novamente em '+retry+' s. A sessão foi mantida.',retry},503)
+ }
+ const current=sessions.get(sid)
+ if(!u||!current){sessions.delete(sid);return end({error:'Acesso restrito'},403)}
+ if(current.pending){sessions.set(sid,{...current,user:u,pending:false});audit(u,'Entrada')}
  }
  if(req.method==='POST'){
  if(req.headers.origin!==base||req.headers['content-type']!=='application/json')return end({},403)
