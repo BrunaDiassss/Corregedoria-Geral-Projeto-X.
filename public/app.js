@@ -1,4 +1,4 @@
-import {calc,match,norm} from './core.js'
+import {calc,match,norm,reply} from './core.js'
 const $=s=>document.querySelector(s),main=$('main'),ls=localStorage,read=k=>JSON.parse(ls[k]||'[]'),store=(k,v)=>ls[k]=JSON.stringify(v),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),date=v=>v?new Date(v).toLocaleString('pt-BR'):'—'
 let D,A,C={},rows=[],cart=[],timer
 const say=s=>{$('[role=status]').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('[role=status]').textContent='',4500)}
@@ -187,7 +187,7 @@ function calculator(raw){
 }
 function chat(){
  const history=JSON.parse(sessionStorage.crrChat||'[]')
- main.innerHTML='<section class="conversation"><div class="line"><small>CRR / Atendimento</small>'+btn('Nova conversa','reset')+'</div><h2>Assistente da Corregedoria</h2><p>'+(D.ai?'IA configurada · Confira as fontes antes de tomar decisões.':'Consulta local · Respostas com base nas publicações e nas funções do portal.')+'</p><div id="chat" aria-live="polite"></div><div class="suggestions">'+['Como pesquisar um artigo?','Como usar a calculadora?','Como acessar a área CRR?'].map(t=>btn(t,'question')).join('')+'</div><form id="ask"><input name="q" aria-label="Pergunta" placeholder="Escreva sua dúvida…" maxlength="600" required><button class="primary">Enviar ↑</button></form><p>Não inclua dados pessoais. A conversa fica nesta aba até ser apagada ou fechada.</p></section>'
+ main.innerHTML='<section class="conversation"><div class="line"><small>CRR / Atendimento</small>'+btn('Nova conversa','reset')+'</div><h2>Assistente da Corregedoria</h2><p>'+'Respostas locais com base nas normas publicadas. Nenhuma mensagem é enviada à IA.</p><div id="chat" aria-live="polite"></div><div class="suggestions">'+['Como pesquisar um artigo?','Como usar a calculadora?','Como acessar a área CRR?','Como editar o menu?','Como salvar favoritos?'].map(t=>btn(t,'question')).join('')+'</div><form id="ask"><input name="q" aria-label="Pergunta" placeholder="Escreva sua dúvida…" maxlength="600" required><button class="primary">Enviar ↑</button></form><p>Não inclua dados pessoais. A conversa fica nesta aba até ser apagada ou fechada.</p></section>'
  const form=$('#ask'),log=$('#chat')
  function show({role,content,refs=[],offline}){
  let el=document.createElement('div');el.className='bubble '+role;log.append(el)
@@ -204,7 +204,7 @@ function chat(){
  const user={role:'user',content:q};show(user)
  const pending=document.createElement('p');pending.textContent='Consultando o acervo…';log.append(pending);form.scrollIntoView({block:'nearest'})
  try{
- const {answer,refs,offline}=await api('ask',{q,history:history.slice(-6)})
+ const {answer,refs,offline}=reply(q,rows,history.slice(-6))
  const msg={role:'assistant',content:answer,refs,offline};history.push(user,msg);show(msg)
  if(log.isConnected)sessionStorage.crrChat=JSON.stringify(history.slice(-24))
  }catch(err){show({role:'assistant',content:err.message||'Não consegui consultar agora. Tente novamente.'})}
@@ -320,14 +320,16 @@ async function route(){
  if(n!==seq)return
  D=d;rows=D.rows.sort(sort);C=find('config')||{};shell();scrollTo(0,0)
  if(['admin','edit','import','log','menu'].includes(p)){
- let a=await api('admin');if(n!==seq)return;A=a
+ let a
+ try{a=await api('admin')}catch(err){if(n===seq&&location.hash!=='#negado'){main.innerHTML='<article><h2>Conexão interrompida</h2><p>'+esc(err.message)+'</p>'+btn('Tentar novamente','retry')+'</article>';main.querySelector('button').onclick=route}return}
+ if(n!==seq)return;A=a
  if(p==='menu')return menuEditor()
  if(p==='admin')return admin()
  if(p==='edit')return editor(k)
  if(p==='import')return importer()
  return log(+k||0)
  }
- if(p==='login'&&D.admin){location.hash='admin';return}if(p==='login'||p==='negado'){main.innerHTML='<article><h2>'+(p==='login'?'Área restrita':'Acesso restrito')+'</h2><p>O acesso exige o cargo da Corregedoria no Discord do Projeto X.</p>'+(D.ready?'<a class="primary" href="/login">Entrar com Discord</a>':'Login indisponível. Configure o aplicativo Discord no servidor.')+'</article>';return}
+ if(p==='login'&&D.admin){location.hash='admin';return}if(p==='login'||p==='negado'){main.innerHTML='<article><h2>'+(p==='login'?'Área restrita':'Acesso restrito')+'</h2><p>Entre com a conta que possui o cargo da Corregedoria. Neste navegador, o login fica salvo por até 30 dias. Em computador compartilhado, clique em Sair ao terminar.</p>'+(D.ready?'<a class="primary" href="/login">Entrar com Discord</a>':'Login indisponível. Configure o aplicativo Discord no servidor.')+'</article>';return}
  if(C.manutencao){main.innerHTML='<h2>Portal em manutenção</h2>';return}
  if(p==='sobre'){main.innerHTML='<h2>'+esc(C.titulo||'Corregedoria-Geral do Projeto X')+'</h2>'+detail(C.texto?C:{texto:'Portal público de consulta às normas e aos procedimentos do Projeto X.'});return}
  if(p==='item')return item(find(k))
@@ -345,7 +347,7 @@ document.onclick=async e=>{
  if(a==='add'){if(!cart.some(([v])=>v===id))cart.push([id,1]);location.hash='calc'}
 }
 window.onhashchange=route
-setInterval(()=>{if(/^#(admin|edit|log|import|menu)/.test(location.hash))api('admin').catch(()=>{main.innerHTML='';location.hash='negado'})},60000)
+setInterval(()=>{if(/^#(admin|edit|log|import|menu)/.test(location.hash))api('admin/check').catch(()=>{if(A)say('Verificação temporariamente indisponível. Seu rascunho foi mantido.')})},60000)
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js')
 route()
 

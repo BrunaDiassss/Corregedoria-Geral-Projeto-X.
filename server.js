@@ -25,7 +25,7 @@ const sessions={
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',secret,iv)
  cipher.setAAD(Buffer.from(id))
  const body=Buffer.concat([cipher.update(str(data)),cipher.final()])
- auth.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(id).toString('hex'),data.until,Buffer.concat([iv,cipher.getAuthTag(),body]))
+ auth.prepare('INSERT OR REPLACE INTO sessions VALUES(?,?,?)').run(hash(id).toString('hex'),data.until,Buffer.concat([iv,cipher.getAuthTag(),body]))
  },
  get(id){
  if(!id)return
@@ -41,9 +41,27 @@ const discord='https://discord.com/api/v10',redirect_uri=base+'/callback',client
 const ready=!!(client_id&&client_secret&&E.DISCORD_GUILD_ID&&E.DISCORD_ROLE_ID)
 async function member(token){
  const r=await fetch(discord+'/users/@me/guilds/'+E.DISCORD_GUILD_ID+'/member',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000)})
- if(!r.ok)return null
+ if([401,403,404].includes(r.status))return null
+ if(!r.ok)throw Error('Discord temporariamente indisponível')
  const {roles,user}=await r.json()
  return roles.includes(E.DISCORD_ROLE_ID)?{id:user.id,nome:user.global_name||user.username,avatar:user.avatar}:null
+}
+const renewals=new Map()
+async function refreshSession(id,s){
+ if(!s.refresh||s.expires>Date.now()+90000)return s
+ if(renewals.has(id))return renewals.get(id)
+ const renewal=(async()=>{
+ const r=await fetch(discord+'/oauth2/token',{method:'POST',signal:AbortSignal.timeout(9000),body:new URLSearchParams({grant_type:'refresh_token',refresh_token:s.refresh,client_id,client_secret})})
+ const j=await r.json()
+ if(j.error==='invalid_grant')return null
+ if(!r.ok||!j.access_token||!(+j.expires_in>0))throw Error('Renovação indisponível')
+ if(!sessions.get(id))return null
+ const updated={...s,token:j.access_token,refresh:j.refresh_token||s.refresh,expires:Date.now()+1000*j.expires_in}
+ sessions.set(id,updated)
+ return updated
+ })()
+ renewals.set(id,renewal)
+ try{return await renewal}finally{renewals.delete(id)}
 }
 export function published(rows){
  const by=new Map(rows.map(x=>[x.id,x]))
@@ -71,7 +89,7 @@ async function parseFile({file,name}){
 async function ask(q,rows,privateMode,history){
  const prior=Array.isArray(history)?history.slice(-6).map(x=>({role:x?.role==='assistant'?'assistant':'user',content:String(x?.content||'').slice(0,700)})):[]
  const local=reply(q,rows,prior)
- if(!privateMode&&(!E.OPENAI_API_KEY||local.quick))return local
+ if(!privateMode)return local
  if(!E.OPENAI_API_KEY)throw Error('IA indisponível')
  const refs=rows.filter(x=>x.id!=='config').map(x=>({id:x.id,titulo:x.titulo,numero:x.numero,estado:x.estado,texto:x.texto?.slice(0,3500),pena:x.pena,multa:x.multa,fianca:x.fianca,extras:x.extras?.slice(0,600),grupo:x.grupo,rank:(q+" "+prior.filter(v=>v.role==="user").slice(-1).map(v=>v.content).join(" ")).split(' ').filter(w=>w.length>3&&match(x,w)).length})).sort((a,b)=>b.rank-a.rank).slice(0,10)
  if(!privateMode&&!refs.length)return local
@@ -102,33 +120,40 @@ const server=http.createServer(async(req,res)=>{
  if(!ready||!session?.state||session.until<Date.now()||params.get('state')!==session.state)return go('/#negado')
  sessions.delete(sid)
  const r=await fetch(discord+'/oauth2/token',{method:'POST',body:new URLSearchParams({client_id,client_secret,redirect_uri,grant_type:'authorization_code',code:params.get('code')})})
- const {access_token,expires_in}=await r.json(),u=access_token&&await member(access_token)
+ const {access_token,expires_in,refresh_token}=await r.json(),u=access_token&&await member(access_token)
  audit(u||{},u?'Entrada':'Negado')
  if(!u)return go('/#negado')
- start({token:access_token},Math.min(604800,Number(expires_in)||14400)*1000);return go('/#admin')
+ start({token:access_token,user:u,refresh:refresh_token,expires:Date.now()+(+expires_in||3600)*1000},refresh_token?2592000000:Math.min(604800,Number(expires_in)||14400)*1000);return go('/#admin')
  }
  const types={'/':'text/html','/app.js':'text/javascript','/core.js':'text/javascript','/style.css':'text/css','/seal.svg':'image/svg+xml','/crr.webp':'image/webp','/sw.js':'text/javascript','/manifest.webmanifest':'application/manifest+json'}
  if(Object.hasOwn(types,p))return end(fs.readFileSync('public'+(p==='/'?'/index.html':p)),200,types[p]+'; charset=utf-8')
  let u,b={}
+ if(p==='/admin/logout'&&req.method==='POST'&&req.headers.origin===base&&req.headers['content-type']==='application/json'){
+ sessions.delete(sid);res.setHeader('Set-Cookie','crr=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax'+(secure?'; Secure':''));if(session?.token)audit(session.user||{},'Saída');return end({})
+ }
  if(p.startsWith('/admin')){
- if(!session?.token||session.until<Date.now()||!(u=await member(session.token))){sessions.delete(sid);return end({error:'Acesso restrito'},403)}
+ try{const valid=session?.token&&await refreshSession(sid,session);if(valid)u=await member(valid.token)}
+ catch{return end({error:'Discord temporariamente indisponível. Sua sessão foi preservada. Tente novamente.'},503)}
+ if(!u||!sessions.get(sid)){sessions.delete(sid);return end({error:'Acesso restrito'},403)}
  }
  if(req.method==='POST'){
  if(req.headers.origin!==base||req.headers['content-type']!=='application/json')return end({},403)
  let chunks=[],size=0
  for await(const c of req){if((size+=c.length)>12000000)return end({error:'Arquivo muito grande'},413);chunks.push(c)}
  b=JSON.parse(Buffer.concat(chunks))
- }else if(!['/public','/admin','/admin/log','/admin/backup','/qr'].includes(p))return end({},404)
+ }else if(!['/public','/admin','/admin/check','/admin/log','/admin/backup','/qr'].includes(p))return end({},404)
  const rows=all(),pub=published(rows),cfg=pub.find(x=>x.id==='config'),visible=cfg?.manutencao?[cfg]:pub
  if(p==='/public'){count('Consultas');return end({rows:visible,ready,ai:!!E.OPENAI_API_KEY,admin:!!session?.token&&session.until>Date.now(),sync:Date.now()})}
  if(p==='/stats'){if(['Leitura','Pesquisa','Sem resultado'].includes(b.kind)&&typeof b.key==='string')count(b.kind,b.key);return end({})}
  if(p==='/qr')return end({url:await (await import('qrcode')).default.toDataURL(base+'/#item/'+encodeURIComponent(params.get('id')))})
+ if(p==='/admin/check')return end({ok:true})
  if(p==='/admin')return end({u,rows,stats:sql('SELECT * FROM stats ORDER BY n DESC LIMIT 100').all()})
  if(p==='/admin/log')return end(sql('SELECT * FROM events ORDER BY rowid DESC LIMIT 50 OFFSET ?').all(Math.max(0,+params.get('offset')||0)))
  if(p==='/admin/backup'){await backup(db,dir+'/manual.db');audit(u,'Backup');return end(fs.readFileSync(dir+'/manual.db'),200,'application/octet-stream')}
- if(p==='/admin/logout'){sessions.delete(sid);res.setHeader('Set-Cookie','crr=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax'+(secure?'; Secure':''));audit(u,'Saída');return end({})}
+
  if(p==='/admin/import')return end({data:await parseFile(b)})
- if(p==='/ask'||p==='/admin/ask'){const q=String(b.q||'').slice(0,u?15000:600);try{return end(await ask(q,visible,!!u,b.history))}catch(e){if(u)throw e;return end({...reply(q,visible),offline:true})}}
+ if(p==='/ask')return end(reply(String(b.q||'').slice(0,600),visible,Array.isArray(b.history)?b.history.slice(-6).map(x=>({role:x?.role,content:String(x?.content||'').slice(0,600)})):[]))
+ if(p==='/admin/ask'){const q=String(b.q||'').slice(0,u?15000:600);try{return end(await ask(q,visible,!!u,b.history))}catch(e){if(u)throw e;return end({...reply(q,visible),offline:true})}}
  if(p==='/admin/save'){
  const changes=b.items,ids=new Set()
  if(!Array.isArray(changes)||!changes.length)return end({},400)

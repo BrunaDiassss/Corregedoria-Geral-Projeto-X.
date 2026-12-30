@@ -18,8 +18,8 @@ test('Busca e cálculo',()=>{
 })
 test('OAuth simulado, gravação, bloqueio e revogação',async t=>{
  const real=fetch,origin=process.env.BASE_URL
- let allowed=true
- global.fetch=async url=>Response.json(url.endsWith('token')?{access_token:'mock',expires_in:604800}:{roles:allowed?['test']:[],user:{id:'1',username:'Teste'}})
+ let allowed=true,fail=false,renewed=0
+ global.fetch=async (url,opts)=>fail?new Response('',{status:503}):Response.json(url.endsWith('token')?{access_token:'mock',refresh_token:'r',expires_in:opts.body.get('grant_type')==='refresh_token'?(++renewed,604800):10}:{roles:allowed?['test']:[],user:{id:'1',username:'Teste'}})
  t.after(()=>{global.fetch=real})
  let cookie='',instance=server
  const call=async(p,b)=>{
@@ -33,9 +33,14 @@ test('OAuth simulado, gravação, bloqueio e revogação',async t=>{
  assert.equal((await call('admin')).status,403)
  let state=new URL((await call('login')).headers.get('location')).searchParams.get('state')
  const login=await call('callback?code=mock&state='+state)
- assert.match(login.headers.get('set-cookie'),/Max-Age=604800/)
+ assert.match(login.headers.get('set-cookie'),/Max-Age=2592000/)
  instance=(await import('./server.js?restart')).server
  assert.equal((await call('admin')).status,200)
+ assert.equal(renewed,1)
+ fail=true
+ assert.equal((await call('admin/check')).status,503)
+ fail=false
+ assert.equal((await call('admin/check')).status,200)
  assert.match((await call('ask',{q:'oi'})).json().answer,/Olá/)
  let body={items:[{tipo:'Categoria',titulo:'Teste',estado:'Rascunho'}]}
  let [x]=await (await call('admin/save',body)).json()
@@ -55,4 +60,12 @@ test('Assistente local e continuação',async()=>{
  assert.deepEqual(reply('teste',list).refs,['a'])
  assert.match(reply('e a multa?',list,[{role:'user',content:'teste'}]).answer,/12/)
  assert.match(reply('dúvida',[]).answer,/não há normas/)
+})
+test('Dúvidas do portal sem IA',async()=>{
+ const {reply}=await import('./public/core.js')
+ const docs=[{id:'1',tipo:'Artigo',numero:'05',estado:'Publicado',titulo:'Teste',pena:'15'}]
+ assert.match(reply('Como editar o menu?',[]).answer,/Salvar menu/)
+ assert.match(reply('Art. 5',docs).answer,/15 min/)
+ assert.match(reply('E a multa?',docs,[{role:'assistant',refs:['1']}]).answer,/não informada/)
+ assert.match(reply('Artigo 2',docs).answer,/Não encontrei/)
 })
