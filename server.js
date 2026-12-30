@@ -107,7 +107,7 @@ const server=http.createServer(async(req,res)=>{
  if(!u)return go('/#negado')
  start({token:access_token},Math.min(604800,Number(expires_in)||14400)*1000);return go('/#admin')
  }
- const types={'/':'text/html','/app.js':'text/javascript','/core.js':'text/javascript','/style.css':'text/css','/seal.svg':'image/svg+xml','/sw.js':'text/javascript','/manifest.webmanifest':'application/manifest+json'}
+ const types={'/':'text/html','/app.js':'text/javascript','/core.js':'text/javascript','/style.css':'text/css','/seal.svg':'image/svg+xml','/crr.webp':'image/webp','/sw.js':'text/javascript','/manifest.webmanifest':'application/manifest+json'}
  if(Object.hasOwn(types,p))return end(fs.readFileSync('public'+(p==='/'?'/index.html':p)),200,types[p]+'; charset=utf-8')
  let u,b={}
  if(p.startsWith('/admin')){
@@ -151,5 +151,6 @@ const server=http.createServer(async(req,res)=>{
 })
 if(!E.TEST_CRR)server.listen(port,()=>console.log(base))
 export {server}
+
 
 
