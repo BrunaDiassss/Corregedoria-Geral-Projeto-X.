@@ -10,20 +10,20 @@ async function api(path,data){
 window.onunhandledrejection=e=>say(e.reason.message)
 const icons=['M4 4h7l1 2 1-2h7v15h-7l-1 2-1-2H4z M12 6v15','M12 3l9 4v6q-1 6-9 9-8-3-9-9V7z M8 12l3 3 5-6','M3 9l9-6 9 6H3 M5 12v6m7-6v6m7-6v6M3 21h18','M5 3h14v18H5z M9 8h6m-6 4h6m-6 4h4','M5 5h14v16H5z M9 3h6v4H9z M8 14l3 3 5-6','M5 3h14v18H5z M8 7h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1','M5 3h10l5 5v13H5z M14 3v6h6M9 13h7m-7 4h5','M12 2q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10Z','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0l5 10','M12 3a9 9 0 1 0 9 10Q11 15 12 3Z']
 const icon=i=>'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i%10]+'"/></svg>'
-const groups=['Código Penal','Código Disciplinar','Legislação Militar','Regulamentos','Procedimentos','Calculadora Penal','Documentos Oficiais','Assistente Jurídico']
+const groups=['Código Penal','Código Disciplinar','Legislação Militar','Regulamentos','Procedimentos','Calculadora Penal','Documentos Oficiais','Assistente CRR']
 const link=(t,h,c='')=>'<a class="'+c+'" href="#'+esc(h)+'">'+t+'</a>',btn=(t,a,c='')=>'<button type="button" class="'+c+'" data-a="'+esc(a)+'">'+t+'</button>',input=(n,t,v='',type='text')=>'<label>'+t+'<input name="'+n+'" type="'+type+'" value="'+esc(v)+'"></label>',sel=(n,t,list,v)=>'<label>'+t+'<select name="'+n+'">'+list.map(i=>{let [k,l]=Array.isArray(i)?i:[i,i];return '<option value="'+esc(k)+'" '+(k===v?'selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select></label>',check=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':'')+'>'+t+'</label>',field=n=>$('[name="'+n+'"]'),find=id=>rows.find(x=>x.id===id),articles=()=>rows.filter(x=>x.tipo==='Artigo'),cats=r=>r.filter(x=>x.tipo==='Categoria').map(x=>[x.id,x.titulo]),title=x=>esc((x.numero?'Art. '+x.numero+' · ':'')+x.titulo),copy=async t=>{await navigator.clipboard.writeText(t);say('Copiado')},img=s=>/^data:image\/(png|jpeg|webp|gif);base64,/.test(s)?esc(s):'/seal.svg'
 function shell(){
  document.body.classList.toggle('light',ls.theme==='light')
- document.body.style.setProperty('--green',C.cor||'#00c896')
+ document.body.style.setProperty('--green',C.cor&&C.cor.toLowerCase()!=='#00c896'?C.cor:'#e3e3e5')
  document.title=C.titulo||'Corregedoria-Geral • Projeto X'
  $('link[rel=icon]').href=img(C.imagem)
- $('header').innerHTML=link('<img width="42" src="'+img(C.imagem)+'"><strong>'+esc(C.titulo||'Corregedoria-Geral')+'<small>'+esc(C.cidade||'Projeto X')+'</small></strong>','','brand')+'<nav>'+link('Início','')+link('Legislação','busca')+[0,1,3,5].map(i=>link(groups[i],'grupo/'+i)).join('')+rows.filter(x=>x.menu).map(x=>link(title(x),'item/'+x.id)).join('')+link('Corregedoria','sobre')+'</nav>'+link(icon(8),'busca','search')+btn(icon(9),'tema')+link('Área CRR',D.admin?'admin':'login','primary')
+ $('header').innerHTML=link('<img width="42" src="'+img(C.imagem)+'"><strong>'+esc(C.titulo||'Corregedoria-Geral')+'<small>'+esc(C.cidade||'Projeto X')+'</small></strong>','','brand')+'<nav>'+link('Início','')+link('Legislação','busca')+[0,1,3,5].map(i=>link(groups[i],'grupo/'+i)).join('')+rows.filter(x=>x.menu).map(x=>link(title(x),'item/'+x.id)).join('')+link('Corregedoria','sobre')+'</nav>'+link(icon(8),'busca','search')+btn(icon(9),'tema')+link(D.admin?'Painel CRR':'Área CRR',D.admin?'admin':'login','primary')
  $('footer').innerHTML=esc(C.rodape||'Corregedoria-Geral • Projeto X   /   Ambiente de roleplay')+' · Sincronização '+date(D.sync)
 }
 const search='<form id="search">'+icon(8)+'<input aria-label="Pesquisa" placeholder="Pesquise por artigo, infração ou palavra-chave…"><button class="primary">Buscar</button></form>'
 function home(){
  let last=Math.max(0,...rows.map(x=>x.data))
- main.innerHTML='<section class="hero"><div><small>● &nbsp; '+esc(C.cidade||'Projeto X')+' &nbsp; / &nbsp; Portal jurídico</small><h1>'+esc(C.banner||'Justiça, Ordem')+'<br><em>'+esc(C.sub||'e Disciplina.')+'</em></h1><p>'+esc(C.intro||'Consulte os códigos, regulamentos e procedimentos oficiais da cidade.')+'</p>'+search+'</div><img src="'+img(C.imagem)+'"></section><div class="line"><h2>Acesso rápido</h2>'+link('Todo o acervo ↗','busca')+'</div><div class="grid">'+groups.map((g,i)=>link(icon(i)+'<b>'+g+'</b><i>↗</i>','grupo/'+i,'card')).join('')+rows.filter(x=>x.home).map(x=>link(icon(+x.icone||0)+title(x),'item/'+x.id,'card')).join('')+'</div><section class="line panel">'+['Artigo','Categoria','Documento'].map(t=>'<span>'+rows.filter(x=>x.tipo===t).length+' '+t.toLowerCase()+'(s)</span>').join('')+'<span>Última revisão · '+date(last)+'</span></section>'
+ main.innerHTML='<section class="hero"><div><small>● &nbsp; '+esc(C.cidade||'Projeto X')+' &nbsp; / &nbsp; Corregedoria-Geral</small><h1>'+esc(C.banner||'Corregedoria')+'<br><em>'+esc(C.sub||'Projeto X')+'</em></h1><p>'+esc(C.intro||'Encontre as normas da Polícia, consulte os códigos da cidade ou tire suas dúvidas com a Corregedoria.')+'</p>'+search+link(icon(7)+' Falar com o assistente','grupo/7','talk')+'</div><img src="'+img(C.imagem)+'"></section><div class="line"><h2>Acesso rápido</h2>'+link('Todo o acervo ↗','busca')+'</div><div class="grid">'+groups.map((g,i)=>link(icon(i)+'<b>'+g+'</b><i>↗</i>','grupo/'+i,'card')).join('')+rows.filter(x=>x.home).map(x=>link(icon(+x.icone||0)+title(x),'item/'+x.id,'card')).join('')+'</div><section class="line panel">'+['Artigo','Categoria','Documento'].map(t=>'<span>'+rows.filter(x=>x.tipo===t).length+' '+t.toLowerCase()+'(s)</span>').join('')+'<span>Última revisão · '+date(last)+'</span></section>'
  $('#search').onsubmit=e=>{e.preventDefault();location.hash='busca/'+encodeURIComponent($('#search input').value)}
 }
 function belongs(x,id){while(x?.pai){if(x.pai===id)return true;x=find(x.pai)}return false}
@@ -93,22 +93,36 @@ function calculator(raw){
  draw()
 }
 function chat(){
- main.innerHTML='<h2>Assistente jurídico</h2><p>Consulte as fontes antes de usar uma resposta. '+(D.ai?'A IA pode errar.':'Busca local ativa. A geração de respostas exige uma chave OpenAI.')+'</p><section id="chat"></section><form id="ask">'+input('q','Pergunta')+'<button class="primary">Consultar</button></form>'
- $('#ask').onsubmit=async e=>{
- e.preventDefault();let q=field('q').value;if(!q.trim())return
- let box=document.createElement('article');$('#chat').append(box);box.textContent='Consultando…'
+ const history=JSON.parse(sessionStorage.crrChat||'[]')
+ main.innerHTML='<section class="conversation"><div class="line"><small>CRR / Atendimento</small>'+btn('Nova conversa','reset')+'</div><h2>Assistente da Corregedoria</h2><p>'+(D.ai?'IA configurada · Confira as fontes antes de tomar decisões.':'Consulta local · Respostas com base nas publicações e nas funções do portal.')+'</p><div id="chat" aria-live="polite"></div><div class="suggestions">'+['Como pesquisar um artigo?','Como usar a calculadora?','Como acessar a área CRR?'].map(t=>btn(t,'question')).join('')+'</div><form id="ask"><input name="q" aria-label="Pergunta" placeholder="Escreva sua dúvida…" maxlength="600" required><button class="primary">Enviar ↑</button></form><p>Não inclua dados pessoais. A conversa fica nesta aba até ser apagada ou fechada.</p></section>'
+ const form=$('#ask'),log=$('#chat')
+ function show({role,content,refs=[],offline}){
+ let el=document.createElement('div');el.className='bubble '+role;log.append(el)
+ el.innerHTML='<small>'+(role==='user'?'Você':'Assistente CRR')+'</small><p>'+rich(content)+'</p>'+(offline?'<small>Resposta local · IA indisponível</small>':'')+refs.map(find).filter(Boolean).map(x=>link(title(x)+' ↗','item/'+x.id)).join(' ')+(role==='assistant'?btn('Copiar','answer'):'')
+ if(el.querySelector('button'))el.querySelector('button').onclick=()=>copy(content)
+ }
+ if(!history.length)show({role:'assistant',content:'Olá! Em que posso ajudar? Pode descrever a situação ou me dizer o número do artigo.'})
+ history.forEach(show)
+ let busy=false
+ main.onclick=e=>{if(busy)return;if(e.target.dataset.a==='reset'){sessionStorage.removeItem('crrChat');chat()}if(e.target.dataset.a==='question'){field('q').value=e.target.textContent;form.requestSubmit()}}
+ form.onsubmit=async e=>{
+ e.preventDefault();const q=field('q').value.trim();if(!q||busy)return
+ busy=true;field('q').value='';form.querySelector('button').disabled=true
+ const user={role:'user',content:q};show(user)
+ const pending=document.createElement('p');pending.textContent='Consultando o acervo…';log.append(pending);form.scrollIntoView({block:'nearest'})
  try{
- let {answer,refs}=D.ai?await api('ask',{q}):{answer:'Resultados da pesquisa local',refs:articles().filter(x=>match(x,q)).map(x=>x.id)}
- box.innerHTML='<b>'+esc(q)+'</b><p>'+esc(answer)+'</p><small>Fontes consultadas</small>'+ (refs.map(find).filter(Boolean).map(x=>link(title(x)+' · '+esc(x.estado),'item/'+x.id,'card')).join('')||empty)+btn('Copiar','answer')
- box.querySelector('button').onclick=()=>copy(answer)
- }catch(e){box.textContent=e.message}
+ const {answer,refs,offline}=await api('ask',{q,history:history.slice(-6)})
+ const msg={role:'assistant',content:answer,refs,offline};history.push(user,msg);show(msg)
+ if(log.isConnected)sessionStorage.crrChat=JSON.stringify(history.slice(-24))
+ }catch(err){show({role:'assistant',content:err.message||'Não consegui consultar agora. Tente novamente.'})}
+ finally{busy=false;pending.remove();form.querySelector('button').disabled=false;if(form.isConnected){field('q').focus();form.scrollIntoView({block:'nearest'})}}
  }
 }
 const save=items=>api('admin/save',{items}),fileData=f=>new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})
 async function done(){location.hash='admin';if(location.hash==='#admin')await route()}
 function admin(){
  const {u,rows:r,stats}=A
- main.innerHTML='<div class="line"><h2>Área CRR</h2><span>'+(u.avatar?'<img width="36" src="https://cdn.discordapp.com/avatars/'+u.id+'/'+u.avatar+'.png"> ':'')+esc(u.nome)+'</span>'+btn('Sair','logout')+'</div><div class="dashboard"><aside>'+['Artigo','Categoria','Documento','Página'].map(t=>link('+ '+t,'edit/'+t,'card')).join('')+link('Importar','import','card')+link('Personalização','edit/config','card')+link('Auditoria','log','card')+'<a class="card" download="portal.db" href="/admin/backup">Backup completo</a>'+link('Visualizar portal','','card')+'</aside><section><div class="tools">'+input('q','Filtrar')+sel('tipo','Tipo',['','Artigo','Categoria','Página','Documento'])+sel('estado','Situação',['Ativos','Rascunho','Publicado','Revogado','Arquivado','Lixeira'])+'</div><div id="list"></div><h3>Estatísticas</h3>'+stats.map(s=>'<p>'+esc(s.kind)+' · '+esc(find(s.key)?.titulo||s.key)+' <b>'+s.n+'</b></p>').join('')+'</section></div>'
+ main.innerHTML='<div class="line"><h2>Área CRR</h2><span>'+(u.avatar?'<img width="36" src="https://cdn.discordapp.com/avatars/'+u.id+'/'+u.avatar+'.png"> ':'')+esc(u.nome)+'</span>'+btn('Sair','logout')+'</div><div class="grid counts">'+['Publicado','Rascunho','Revogado','Lixeira'].map(k=>btn(k+' · '+r.filter(x=>x.estado===k&&x.id!=='config').length,'count:'+k)).join('')+'</div><div class="dashboard"><aside>'+['Artigo','Categoria','Documento','Página'].map(t=>link('+ '+t,'edit/'+t,'card')).join('')+link('Importar','import','card')+link('Personalização','edit/config','card')+link('Auditoria','log','card')+'<a class="card" download="portal.db" href="/admin/backup">Backup completo</a>'+link('Visualizar portal','','card')+'</aside><section><div class="tools">'+input('q','Filtrar')+sel('tipo','Tipo',['','Artigo','Categoria','Página','Documento'])+sel('estado','Situação',['Ativos','Rascunho','Publicado','Revogado','Arquivado','Lixeira'])+'</div><div id="list"></div><h3>Estatísticas</h3>'+stats.map(s=>'<p>'+esc(s.kind)+' · '+esc(find(s.key)?.titulo||s.key)+' <b>'+s.n+'</b></p>').join('')+'</section></div>'
  function draw(){
  let set=r.filter(x=>x.id!=='config'&&match(x,field('q').value)&&(!field('tipo').value||field('tipo').value===x.tipo)&&(field('estado').value==='Ativos'?x.estado!=='Lixeira':field('estado').value===x.estado)).sort(sort)
  $('#list').innerHTML='<h3>'+set.length+' registros</h3>'+set.map(x=>'<article draggable="true" data-id="'+x.id+'">'+link(title(x),'edit/'+x.id)+'<small>'+esc(x.tipo)+' · '+esc(x.estado)+' · v'+x.version+'</small>'+btn('Duplicar','dup:'+x.id)+btn(x.estado==='Lixeira'?'Restaurar':'Excluir','trash:'+x.id)+'</article>').join('')
@@ -121,7 +135,7 @@ function admin(){
  main.oninput=draw;draw()
  main.onclick=async e=>{
  let [a,id]=(e.target.dataset.a||'').split(':'),x=r.find(x=>x.id===id)
- if(a==='logout'){await api('admin/logout',{});sessionStorage.clear();location.href='/'}
+ if(a==='count'){field('estado').value=id;draw()}if(a==='logout'){await api('admin/logout',{});sessionStorage.clear();location.href='/'}
  if(a==='dup'){await save([{...x,id:undefined,version:undefined,titulo:x.titulo+' (cópia)',estado:'Rascunho'}]);route()}
  if(a==='trash'&&confirm('Alterar situação de '+x.titulo+'?')){await save([{...x,estado:x.estado==='Lixeira'?'Rascunho':'Lixeira'}]);route()}
  }
@@ -133,8 +147,26 @@ function editor(key){
  let draft='draft:'+A.u.id+':'+key
  let backup=sessionStorage.getItem(draft)
  if(backup&&JSON.parse(backup).version===x.version&&confirm('Recuperar edição local?'))x=JSON.parse(backup)
- main.innerHTML=link('← Painel','admin')+'<h2>'+x.tipo+'</h2><form id="editor"><div class="tools">'+f('titulo',cfg?'Nome do portal':'Título')+(cfg?f('cidade','Cidade')+f('banner','Título do banner')+f('sub','Segunda linha')+f('intro','Apresentação')+f('cor','Cor de destaque')+f('rodape','Rodapé')+f('limite','Limite de prisão (min)','number')+c('manutencao','Em manutenção'):sel('grupo','Legislação',groups.filter((_,i)=>![5,7].includes(i)),x.grupo)+sel('pai','Categoria superior',[['','Raiz'],...cats(A.rows).filter(([id])=>id!==x.id)],x.pai)+sel('estado','Situação',['Rascunho','Publicado','Revogado','Arquivado','Lixeira'],x.estado)+f('agenda','Exibir a partir de (horário local)','datetime-local')+f('numero','Número')+f('classe','Classificação')+f('gravidade','Gravidade')+f('pena','Pena em minutos','number')+f('multa','Multa R$','number')+f('fianca','Fiança R$ ou Não')+f('chaves','Palavras-chave e sinônimos')+f('rel','Artigos relacionados (nº separados por vírgula)')+f('incomp','Incompatíveis (nº separados por vírgula)')+f('url','Link HTTPS')+f('icone','Ícone de 0 a 9','number')+c('home','Acesso rápido')+c('menu','Menu')+c('repetir','Permitir quantidades'))+'</div><label>Imagem PNG, JPEG ou WebP<input type="file" accept="image/png,image/jpeg,image/webp"></label>'+c('remove','Retirar imagem')+'<p>'+(cfg?'Sobre a Corregedoria':'Conteúdo · selecione um trecho para formatar')+'</p>'+['Negrito','Itálico','Título','Citação','Lista'].map((t,i)=>btn(t,'fmt:'+i)).join('')+'<textarea name="texto" rows="12">'+esc(x.texto)+'</textarea>'+f('extras','Exceções, agravantes, atenuantes e observações')+(D.ai?btn('Revisar com IA','review'):'')+'<p id="suggest"></p><h3>Pré-visualização</h3><article id="preview"></article><button class="primary">Salvar alterações</button></form>'
+ main.innerHTML=link('← Painel','admin')+'<h2>'+x.tipo+'</h2><form id="editor"><div class="tools">'+f('titulo',cfg?'Nome do portal':'Título')+(cfg?f('cidade','Cidade')+f('banner','Título do banner')+f('sub','Segunda linha')+f('intro','Apresentação')+f('cor','Destaque (ex. #eeeeee)')+f('rodape','Rodapé')+f('limite','Limite de prisão (min)','number')+c('manutencao','Em manutenção'):sel('grupo','Legislação',groups.filter((_,i)=>![5,7].includes(i)),x.grupo)+sel('pai','Categoria superior',[['','Raiz'],...cats(A.rows).filter(([id])=>id!==x.id)],x.pai)+sel('estado','Situação',['Rascunho','Publicado','Revogado','Arquivado','Lixeira'],x.estado)+f('agenda','Exibir a partir de (horário local)','datetime-local')+f('numero','Número')+f('classe','Classificação')+f('gravidade','Gravidade')+f('pena','Pena em minutos','number')+f('multa','Multa R$','number')+f('fianca','Fiança R$ ou Não')+f('chaves','Palavras-chave e sinônimos')+f('rel','Artigos relacionados (nº separados por vírgula)')+f('incomp','Incompatíveis (nº separados por vírgula)')+f('url','Link HTTPS')+f('icone','Ícone de 0 a 9','number')+c('home','Acesso rápido')+c('menu','Menu')+c('repetir','Permitir quantidades'))+'</div><label>Imagem PNG, JPEG ou WebP<input type="file" accept="image/png,image/jpeg,image/webp"></label>'+c('remove','Retirar imagem')+'<p>'+(cfg?'Sobre a Corregedoria':'Conteúdo · selecione um trecho para formatar')+'</p>'+['Negrito','Itálico','Título','Citação','Lista'].map((t,i)=>btn(t,'fmt:'+i)).join('')+'<textarea name="texto" rows="12">'+esc(x.texto)+'</textarea>'+f('extras','Exceções, agravantes, atenuantes e observações')+(D.ai?btn('Revisar com IA','review'):'')+'<p id="suggest"></p><h3>Pré-visualização</h3><article id="preview"></article><button class="primary">Salvar alterações</button></form>'
  const form=$('#editor');field('titulo').required=true
+ const fields=form.querySelector('.tools')
+ const sections=cfg?[['Identidade',['titulo','cidade','cor']],['Página inicial',['banner','sub','intro','rodape']],['Operação',['limite','manutencao']]]:[['Identificação',['titulo','numero','grupo','pai','estado','agenda']],['Penalidades e classificação',['classe','gravidade','pena','multa','fianca','incomp','repetir']],['Pesquisa e exibição',['chaves','rel','url','icone','home','menu']]]
+ const layout=document.createElement('div');layout.className='editing';form.prepend(layout)
+ const left=document.createElement('div'),right=document.createElement('div');layout.append(left,right)
+ for(const [i,[name,keys]] of sections.entries()){
+ const d=document.createElement('details');d.open=i===0||cfg;d.innerHTML='<summary>'+name+'</summary><div class="tools"></div>'
+ for(let key of keys)d.lastChild.append(field(key).parentElement)
+ left.append(d)
+ }
+ fields.remove()
+ const review=$('#preview'),head=review.previousElementSibling,submit=form.querySelector('button.primary')
+ for(const el of [...form.children])if(el!==layout&&![head,review,submit].includes(el))left.append(el)
+ right.append(submit,head,review);submit.textContent=cfg?'Salvar personalização':'Salvar registro'
+ right.className='proof'
+ const status=document.createElement('p');right.insertBefore(status,head)
+ function statusText(){status.textContent=cfg?'As mudanças ficam públicas ao salvar.':field('estado').value+(field('agenda').value?' · publicação programada':'')+' · '+field('texto').value.length+' caracteres'}
+ form.addEventListener('input',statusText);statusText()
+ 
  for(let el of form.querySelectorAll('input[type=number]')){el.min=0;el.step=el.name==='multa'?0.01:1}
  if(x.agenda)field('agenda').value=new Date(Date.parse(x.agenda)-new Date(x.agenda).getTimezoneOffset()*60000).toISOString().slice(0,16)
  function data(){
@@ -145,7 +177,7 @@ function editor(key){
  delete y.remove
  return y
  }
- function preview(){let y=data();$('#preview').innerHTML='<h2>'+title(y)+'</h2>'+detail(y);if(y.numero)$('#suggest').textContent=A.rows.some(a=>a.id!==y.id&&a.numero===y.numero&&a.grupo===y.grupo)?'Número já cadastrado nesta legislação.':''}
+ function preview(){let y=data();$('#preview').innerHTML=cfg?'<small>'+esc(y.cidade||'Projeto X')+'</small><h2>'+esc(y.banner||'Corregedoria')+'<br>'+esc(y.sub||'Projeto X')+'</h2><p>'+esc(y.intro)+'</p>'+detail(y):'<h2>'+title(y)+'</h2>'+detail(y);if(y.numero)$('#suggest').textContent=A.rows.some(a=>a.id!==y.id&&a.numero===y.numero&&a.grupo===y.grupo)?'Número já cadastrado nesta legislação.':''}
  preview()
  form.oninput=async e=>{if(e.target.files?.length){if(e.target.files[0].size>2000000)return say('Limite de 2 MB');x.imagem=await fileData(e.target.files[0])}preview();try{sessionStorage.setItem(draft,JSON.stringify(data()))}catch{say('Sem espaço para rascunho local')}}
  form.onclick=async e=>{
@@ -201,7 +233,7 @@ async function route(){
  if(p==='import')return importer()
  return log(+k||0)
  }
- if(p==='login'||p==='negado'){main.innerHTML='<article><h2>'+(p==='login'?'Área restrita':'Acesso restrito')+'</h2><p>O acesso exige o cargo da Corregedoria no Discord do Projeto X.</p>'+(D.ready?'<a class="primary" href="/login">Entrar com Discord</a>':'Login indisponível. Configure o aplicativo Discord no servidor.')+'</article>';return}
+ if(p==='login'&&D.admin){location.hash='admin';return}if(p==='login'||p==='negado'){main.innerHTML='<article><h2>'+(p==='login'?'Área restrita':'Acesso restrito')+'</h2><p>O acesso exige o cargo da Corregedoria no Discord do Projeto X.</p>'+(D.ready?'<a class="primary" href="/login">Entrar com Discord</a>':'Login indisponível. Configure o aplicativo Discord no servidor.')+'</article>';return}
  if(C.manutencao){main.innerHTML='<h2>Portal em manutenção</h2>';return}
  if(p==='sobre'){main.innerHTML='<h2>'+esc(C.titulo||'Corregedoria-Geral do Projeto X')+'</h2>'+detail(C.texto?C:{texto:'Portal público de consulta às normas e aos procedimentos do Projeto X.'});return}
  if(p==='item')return item(find(k))

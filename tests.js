@@ -19,20 +19,24 @@ test('Busca e cálculo',()=>{
 test('OAuth simulado, gravação, bloqueio e revogação',async t=>{
  const real=fetch,origin=process.env.BASE_URL
  let allowed=true
- global.fetch=async url=>Response.json(url.endsWith('token')?{access_token:'mock'}:{roles:allowed?['test']:[],user:{id:'1',username:'Teste'}})
+ global.fetch=async url=>Response.json(url.endsWith('token')?{access_token:'mock',expires_in:604800}:{roles:allowed?['test']:[],user:{id:'1',username:'Teste'}})
  t.after(()=>{global.fetch=real})
- let cookie=''
+ let cookie='',instance=server
  const call=async(p,b)=>{
  const headers=new Headers()
  const req={url:'/'+p,headers:{cookie,origin,'content-type':'application/json'},socket:{remoteAddress:'test'},method:b?'POST':'GET',async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(b))}}
  let status,data
- await server.listeners('request')[0](req,{setHeader:(k,v)=>headers.set(k,v),writeHead:(s,h)=>{status=s;for(let k in h)headers.set(k,h[k])},end:v=>data=v})
+ await instance.listeners('request')[0](req,{setHeader:(k,v)=>headers.set(k,v),writeHead:(s,h)=>{status=s;for(let k in h)headers.set(k,h[k])},end:v=>data=v})
  cookie=headers.get('set-cookie')?.split(';')[0]||cookie
  return {status,headers,json:()=>JSON.parse(data)}
  }
  assert.equal((await call('admin')).status,403)
  let state=new URL((await call('login')).headers.get('location')).searchParams.get('state')
- await call('callback?code=mock&state='+state)
+ const login=await call('callback?code=mock&state='+state)
+ assert.match(login.headers.get('set-cookie'),/Max-Age=604800/)
+ instance=(await import('./server.js?restart')).server
+ assert.equal((await call('admin')).status,200)
+ assert.match((await call('ask',{q:'oi'})).json().answer,/Olá/)
  let body={items:[{tipo:'Categoria',titulo:'Teste',estado:'Rascunho'}]}
  let [x]=await (await call('admin/save',body)).json()
  assert.equal((await (await call('public')).json()).rows.length,0)
@@ -44,3 +48,11 @@ test('OAuth simulado, gravação, bloqueio e revogação',async t=>{
  assert.equal((await call('admin/save',body)).status,403)
 })
 
+
+test('Assistente local e continuação',async()=>{
+ const {reply}=await import('./public/core.js')
+ const list=[{id:'a',titulo:'Teste',estado:'Publicado',multa:'12'},{id:'b',titulo:'Teste',estado:'Rascunho'}]
+ assert.deepEqual(reply('teste',list).refs,['a'])
+ assert.match(reply('e a multa?',list,[{role:'user',content:'teste'}]).answer,/12/)
+ assert.match(reply('dúvida',[]).answer,/não há normas/)
+})

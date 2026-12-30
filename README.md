@@ -17,14 +17,14 @@ Abra http://localhost:3000. A consulta básica funciona mesmo sem instalar depen
 
 Crie um aplicativo próprio em https://discord.com/developers/applications e cadastre o redirecionamento OAuth2 exatamente como BASE_URL seguido por /callback, por exemplo http://localhost:3000/callback. Configure no .env DISCORD_CLIENT_ID e DISCORD_CLIENT_SECRET do aplicativo. Ative o modo desenvolvedor no Discord e copie os IDs numéricos do servidor da Corregedoria e do cargo autorizado para DISCORD_GUILD_ID e DISCORD_ROLE_ID. Reinicie o servidor. Não use token de bot.
 
-Área CRR → Entrar com Discord solicita identify e guilds.members.read. Todos os titulares do cargo configurado têm acesso integral, inclusive a backups e alterações de configuração. Sessões em memória por até quatro horas. Reiniciar encerra as sessões. Teste uma conta com cargo e outra sem cargo em homologação. O servidor consulta o Discord a cada requisição administrativa e o painel confere a sessão a cada minuto. Falha de conexão impede a operação.
+Área CRR → Entrar com Discord solicita identify e guilds.members.read. Todos os titulares do cargo configurado têm acesso integral, inclusive a backups e alterações de configuração. Login salvo por até sete dias ou até expirar o token Discord. Sessões criptografadas em DATA_DIR/sessions.db. O volume persistente e o mesmo DISCORD_CLIENT_SECRET são necessários para manter sessões ao reimplantar. Use Sair em dispositivos compartilhados. Teste uma conta com cargo e outra sem cargo em homologação. O servidor consulta o Discord a cada requisição administrativa e o painel confere a sessão a cada minuto. Falha de conexão impede a operação.
 
 ## Railway
 
 1. Use um repositório privado contendo os arquivos extraídos com Dockerfile na raiz. Crie um serviço a partir desse repositório e gere o domínio público.
 2. Monte um volume persistente em /data. Mantenha uma réplica. Sem o volume o banco pode desaparecer em novas implantações.
 3. Configure BASE_URL como https://seu-dominio sem barra final, DATA_DIR=/data e as quatro variáveis Discord. Deixe PORT a cargo da plataforma. Cadastre https://seu-dominio/callback no aplicativo e reimplante.
-4. Opcionalmente configure OPENAI_API_KEY e OPENAI_MODEL. A aplicação envia perguntas e até dez artigos públicos relevantes ao provedor. Revisão interna envia também o texto selecionado após confirmação. Revise as respostas. Configure limites de gastos antes de liberar a consulta pública.
+4. Opcionalmente configure OPENAI_API_KEY e OPENAI_MODEL. O assistente mantém até 24 mensagens na aba. Sem chave, há orientação local e extratos. Com chave, a aplicação envia até seis mensagens anteriores, perguntas e até dez artigos públicos relevantes ao provedor. Revisão interna envia também o texto selecionado após confirmação. Revise as respostas. Configure limites de gastos antes de liberar a consulta pública.
 5. Valide login, publicação, persistência após reinício, backup e restauração em ambiente separado antes da abertura ao público. Uma instalação com múltiplas réplicas exige mudar persistência e sessões.
 
 ## Organização
