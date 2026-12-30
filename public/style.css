@@ -12,3 +12,53 @@ h1 em{font-style:normal;color:#999}.hero p{max-width:540px}#search{border:1px so
 .editing details{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:0 0 12px}.editing summary{cursor:pointer;padding:16px;font-weight:600}.editing .tools{border:none;margin:0;padding:0 16px 20px}.editing textarea{padding:18px;background:var(--panel);line-height:1.8;margin:12px 0}.proof button{width:100%;padding:15px;margin:0}.proof article{min-height:250px}.conversation{max-width:800px;margin:38px auto}.conversation h2{margin:8px 0}.bubble{border-radius:16px;background:var(--panel);padding:20px;margin:16px 0;max-width:90%;width:fit-content;overflow-wrap:anywhere}.bubble p{color:inherit;margin:10px 0;line-height:1.75}.bubble.user{background:#8883;margin-left:auto}.bubble a{display:block;text-decoration:underline}.bubble button,.suggestions button{font-size:13px;color:var(--muted)}#ask{display:flex;background:var(--panel);padding:10px;gap:8px;border:1px solid #8886;border-radius:15px;margin:20px 0 0;position:sticky;bottom:14px}#ask input{border:none;background:none;min-width:0}#ask+p{font-size:13px}#ask button{padding:12px 20px}input:focus,textarea:focus{outline:1px solid var(--green)}
 @media(max-width:850px){.editing{display:block}.proof,.dashboard aside{position:static;max-height:none}.hero{padding:28px 15px}.hero h1{font-size:clamp(32px,8vw,48px)}.counts button{padding:10px;font-size:13px}.conversation{margin:14px auto}.bubble{padding:14px}.brand{max-width:53%}}
 @media print{body{background:white;color:black}.proof{position:static}}
+/* Portal CRR 03 */
+.brand img{border-radius:12px;object-fit:cover;aspect-ratio:1}
+main{container-type:inline-size}
+.hero.cover{display:block;position:relative;isolation:isolate;overflow:hidden;background:#02182e;color:#fff;border:1px solid #638fbb44;border-radius:22px;padding:clamp(35px,4.2cqw,59px) 5%;margin:5px 0 10px}
+.cover:before{display:none}
+.cover .art,.cover .art img,.cover .art:after{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
+.cover .art{z-index:-1;overflow:hidden;background:linear-gradient(110deg,#050b14,#003465)}
+.cover .wash{object-fit:cover;filter:blur(38px) saturate(135%);transform:scale(1.16);opacity:.18}
+.cover .art .mark{left:auto;right:-1%;width:46%;object-fit:cover;object-position:50% 50%;filter:none;mask-image:linear-gradient(90deg,transparent,#000 26%)}
+.cover .art:after{content:"";background:linear-gradient(100deg,#050b14f5 0%,#06101de8 29%,#05182bc9 46%,transparent 72%)}
+.cover .lead{width:57%;min-width:0;overflow-wrap:anywhere}
+.cover .lead small{color:#bfdbff;display:flex;align-items:center;flex-wrap:wrap;gap:12px;font-size:11px;letter-spacing:1.8px}
+.cover .lead small:before{content:"";width:26px;height:2px;background:#67acff}
+.cover small span{color:#749ac9}
+.cover h1{margin:24px 0 18px;font:720 clamp(37px,5.85cqw,74px)/1.01 "Segoe UI",Arial,sans-serif;letter-spacing:-.052em}
+.cover h1 em{color:#a9cfff}
+.cover p{color:#d6dfeb;max-width:480px;line-height:1.6;margin:0 0 25px;font-size:16px}
+.cover #search{background:#0a1424cf;border-color:#adc9eb55;border-radius:13px;gap:12px;box-shadow:0 8px 28px #0003;backdrop-filter:blur(14px)}
+.cover #search:focus-within{border-color:#96c8ff}
+.cover #search input{color:white;outline:none;margin:0}
+.cover input::placeholder{color:#b4c3d6}
+.cover svg{color:#a5ceff}
+.cover .primary{background:#f4f8ff;color:#071223;padding:12px 20px}
+.cover .primary:hover{background:#bfdbff}
+.shortcuts{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:21px;font-size:14px;color:#ced9e6}
+.shortcuts .talk{margin:0;color:white}
+.shortcuts a:hover,.cover #matches a:hover{color:#92c7ff}
+#matches:not(:empty){padding:5px 12px;border:1px solid #ffffff24;border-radius:12px;background:#081525;margin-top:6px}
+#matches a,.recent{display:block;padding:12px 4px;border-bottom:1px solid var(--line)}
+.recent{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
+.recent time{color:var(--muted);font-size:13px}
+.hub .card{padding:22px 18px;gap:12px;min-height:110px;background:linear-gradient(118deg,#7893ad0c,transparent),var(--panel)}
+.hub small{font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);margin-top:4px}
+.hub svg{color:#92bcf2;background:#6699ff12;border-radius:10px;width:41px;height:41px;padding:9px}
+.hub .card:hover{border-color:#669fee99;box-shadow:0 5px 24px #1d568d16}
+.hub .card i{font-style:normal;align-self:start}
+body.light .hub svg{color:#165fae}
+.proof{container-type:inline-size}
+#preview:has(.cover){padding:0;border:0;background:none}
+#preview .cover{margin:0}
+@container (max-width:780px){
+.hero.cover{padding:26px 5%}.cover .lead{width:100%}.cover h1{font-size:clamp(25px,7cqw,48px);max-width:65%;margin:24px 0}
+.cover .art .mark{inset:0 -4% auto auto;width:43%;height:auto;aspect-ratio:1;mask-image:linear-gradient(to right,transparent,#000 23%),linear-gradient(to top,transparent,#000 17%);mask-composite:intersect}
+.cover .art:after{background:linear-gradient(105deg,#030c1b 4%,#051629d9 44%,transparent 70%),linear-gradient(0deg,#061121 0%,transparent 54%)}
+.cover .lead small{font-size:9px;gap:7px;letter-spacing:1px;max-width:66%}.cover .lead small:before{display:none}
+.cover p{font-size:14px;max-width:85%;margin-bottom:17px}.shortcuts{gap:12px;font-size:12px}.cover #search{padding:6px 7px 6px 12px;gap:7px}.cover .primary{padding:10px 12px}.cover #search input{font-size:14px}.hub .card{padding:14px;gap:8px}.hub small{font-size:12px}.hub .card i{display:none}
+}
+@container (max-width:510px){.cover p{max-width:100%}.cover .art .mark{top:16px}.shortcuts .talk{width:100%}.cover h1{margin:24px 0 34px}.cover .lead small{line-height:1.35}.hub .card{display:flex;align-items:flex-start;flex-direction:column}.cover #search svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@container(max-width:510px){.cover .art .mark{top:0;mask-image:linear-gradient(to right,transparent,#000 23%),linear-gradient(to top,transparent,#000 17%);mask-composite:intersect}.cover h1{font-size:clamp(25px,7.6cqw,36px)}}
